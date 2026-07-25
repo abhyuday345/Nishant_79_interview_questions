@@ -1,0 +1,73 @@
+Problem 1
+Given a table of Uber transactions made by users, write a query to obtain the third transaction of every user. Output the user id, spend, and transaction date.
+
+WITH RankedTravels AS (
+    SELECT
+        traveler,
+        start_city,
+        end_city,
+        date,
+        ROW_NUMBER() OVER (PARTITION BY traveler ORDER BY date ASC) as rn_first,
+        ROW_NUMBER() OVER (PARTITION BY traveler ORDER BY date DESC) as rn_last
+    FROM travel_history
+),
+Summary as (
+    SELECT
+        traveler,
+        MAX(CASE WHEN rn_first = 1 THEN start_city END) as first_start_city,
+        MAX(CASE WHEN rn_last = 1 THEN end_city END) as last_end_city
+    FROM RankedTravels
+    GROUP BY traveler
+)
+SELECT count(*) FROM summary WHERE first_start_city = last_end_city;
+
+
+
+Problem 2
+Analyze a group of travelers embarking on world tours. Find how many travelers end up living in their home city (where their journey first started) after abruptly ending their world tour mid-travel.
+
+
+SELECT
+    empl_id,
+    count(cust_id) as no_of_customer
+FROM map_employee_territory et
+JOIN map_customer_territory ct ON et.territory_id = ct.territory_id
+GROUP BY empl_id
+ORDER BY no_of_customer DESC, empl_id ASC;
+
+
+
+Problem 3
+Find the employees who are responsible for the maximum number of customers, given that multiple employees can be assigned to the same territory and each territory manages multiple customers. Output the Employee ID and the number of customers.
+
+
+WITH quarterly_sales AS (
+    SELECT
+        mct.territory_id,
+        CONCAT('Q',
+            CASE
+                WHEN MONTH(fcs.order_date) BETWEEN 1 AND 3 THEN 1
+                WHEN MONTH(fcs.order_date) BETWEEN 4 AND 6 THEN 2
+                WHEN MONTH(fcs.order_date) BETWEEN 7 AND 9 THEN 3
+                ELSE 4
+            END
+        ) AS quarter_number,
+        fcs.order_value
+    FROM fct_customer_sale fcs
+    JOIN map_customer_territories mct ON fcs.cust_id = mct.cust_id
+),
+territory_q3_q4 AS (
+    SELECT
+        territory_id,
+        SUM(CASE WHEN quarter_number = 'Q3' THEN order_value ELSE 0 END) AS q3_sales,
+        SUM(CASE WHEN quarter_number = 'Q4' THEN order_value ELSE 0 END) AS q4_sales
+    FROM quarterly_sales
+    GROUP BY territory_id
+)
+SELECT
+    territory_id,
+    q3_sales,
+    q4_sales,
+    CONCAT(ROUND(((q4_sales - q3_sales) / q3_sales) * 100, 2), "%") AS sales_growth_percentage
+FROM territory_q3_q4;
+
