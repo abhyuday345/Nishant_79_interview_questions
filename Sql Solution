@@ -71,3 +71,44 @@ SELECT
     CONCAT(ROUND(((q4_sales - q3_sales) / q3_sales) * 100, 2), "%") AS sales_growth_percentage
 FROM territory_q3_q4;
 
+Select the most popular client_id based on a count of the number of users who have at least 50% of their events from the
+following list: 'video call received', 'video call sent', 'voice call received', 'voice call sent'.
+
+with cte1 as (
+  select *,
+  case 
+    when event_type like '%call%' then 'call'
+    else 'message' 
+  end as event_category
+  from fact_event
+),
+cte_aggregated as (
+  select 
+    user_id,
+    client_id,
+    event_category,
+    count(event_category) as event_count
+  from cte1
+  group by user_id, client_id, event_category
+),
+cte_percentage as (
+  select 
+    user_id,
+    client_id,
+    event_category,
+    event_count,
+    (event_count * 100.0 / sum(event_count) over (partition by user_id, client_id)) as percentage_share
+  from cte_aggregated
+)
+select 
+  user_id,
+  client_id,
+  event_category,
+  event_count,
+  percentage_share
+from cte_percentage
+where percentage_share > 50
+order by percentage_share limit 1;
+
+
+
